@@ -6,12 +6,12 @@
 %define uid   audiobookshelf
 %define gid   audiobookshelf
 
-%define node  24.22.3
+%define node  24.23.0
 
 
 Name:          audiobookshelf
 Version:       2.38.0
-Release:       1%{?dist}
+Release:       2%{?dist}
 Summary:       A self-hosted audiobook and podcast server.
 
 Group:         Applications/Multimedia
@@ -142,6 +142,9 @@ restorecon -R -v "%{_datadir}/%{name}/client/dist/" || :
 
 
 %changelog
+* Tue Dec 01 2026 Lars Kiesow <lkiesow@uos.de> - 2.38.0-2
+- Update Node.js to 24.23.0
+
 * Wed Nov 18 2026 Lars Kiesow <lkiesow@uos.de> - 2.38.0-1
 - Update to 2.38.0
 
