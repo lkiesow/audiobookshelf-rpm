@@ -10,8 +10,8 @@
 
 
 Name:          audiobookshelf
-Version:       2.38.0
-Release:       3%{?dist}
+Version:       2.39.0
+Release:       1%{?dist}
 Summary:       A self-hosted audiobook and podcast server.
 
 Group:         Applications/Multimedia
@@ -142,6 +142,9 @@ restorecon -R -v "%{_datadir}/%{name}/client/dist/" || :
 
 
 %changelog
+* Sun Dec 13 2026 Lars Kiesow <lkiesow@uos.de> - 2.39.0-1
+- Update to 2.39.0
+
 * Wed Dec 09 2026 Lars Kiesow <lkiesow@uos.de> - 2.38.0-3
 - Update Node.js to 24.24.0
 
