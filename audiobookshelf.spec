@@ -7,10 +7,12 @@
 %define gid   audiobookshelf
 
 %define node  24.24.0
+# React web client release, pinned by clientReactRelease in package.json
+%define client  1.0.1
 
 
 Name:          audiobookshelf
-Version:       2.39.0
+Version:       3.0.0
 Release:       1%{?dist}
 Summary:       A self-hosted audiobook and podcast server.
 
@@ -19,13 +21,14 @@ License:       GPL-3.0
 URL:           https://audiobookshelf.org
 Source0:       https://github.com/advplyr/audiobookshelf/archive/refs/tags/v%{version}.tar.gz
 Source1:       https://nodejs.org/download/release/v%{node}/node-v%{node}-linux-x64.tar.gz
+Source2:       https://github.com/audiobookshelf/audiobookshelf-client-react/releases/download/v%{client}/audiobookshelf-client-runtime.tar.gz#/audiobookshelf-client-runtime-%{client}.tar.gz
 
 BuildRequires: tar
 BuildRequires: gzip
 BuildRequires: nodejs
 
-Requires: ffmpeg >= 4
-Requires: tone >= 0.1.3
+# No dependency on ffmpeg: Audiobookshelf accepts ffmpeg 5.1 only and
+# downloads it on its own if no matching version is found.
 # we need node 24
 #Requires: nodejs >= 1:20
 
@@ -42,18 +45,14 @@ Audiobookshelf is a self-hosted audiobook and podcast server.
 %prep
 %setup -q
 tar xf %{SOURCE1}
+mkdir client-react
+tar xf %{SOURCE2} -C client-react --strip-components=1
 
 
 %build
 # Set npm path
 npmpath="$(readlink -f node-v%{node}-linux-x64/bin)"
 export PATH=${npmpath}:${PATH}
-
-# Build client
-cd client
-npm ci
-npm run generate
-cd ..
 
 # Build server
 # First install includes dev dependencies for the TypeScript compiler,
@@ -66,6 +65,8 @@ npm ci --omit=dev
 # Update systemd unit
 sed -i 's#^WorkingDirectory=.*$#WorkingDirectory=%{_sharedstatedir}/%{name}#' build/debian/lib/systemd/system/audiobookshelf.service
 sed -i 's#^ExecStart=.*$#ExecStart=%{_bindir}/%{name} --source=rpm#' build/debian/lib/systemd/system/audiobookshelf.service
+sed -i 's#^Environment=REACT_CLIENT_PATH=.*$#Environment=REACT_CLIENT_PATH=%{_sharedstatedir}/%{name}/client-react#' build/debian/lib/systemd/system/audiobookshelf.service
+grep -qx 'Environment=REACT_CLIENT_PATH=%{_sharedstatedir}/%{name}/client-react' build/debian/lib/systemd/system/audiobookshelf.service
 
 # Build configuration
 echo METADATA_PATH=%{_sharedstatedir}/%{name}/metadata  > etc-default-audiobookshelf
@@ -76,6 +77,7 @@ echo HOST=127.0.0.1                                    >> etc-default-audiobooks
 echo '#!/bin/sh'                > bin-%{name}
 echo 'cd %{_datadir}/%{name}/' >> bin-%{name}
 echo 'export PATH=.:$PATH'     >> bin-%{name}
+echo 'export REACT_CLIENT_PATH="${REACT_CLIENT_PATH:-%{_sharedstatedir}/%{name}/client-react}"' >> bin-%{name}
 echo 'node dist-server/index.js $@' >> bin-%{name}
 
 
@@ -85,13 +87,14 @@ rm -rf %{buildroot}
 # Create directories
 mkdir -m 755 -p %{buildroot}%{_sharedstatedir}/%{name}/metadata
 mkdir -m 755 -p %{buildroot}%{_sharedstatedir}/%{name}/config
-mkdir -m 755 -p %{buildroot}%{_datadir}/%{name}/client
+mkdir -m 755 -p %{buildroot}%{_datadir}/%{name}
 
 # Add node
 install -m 0755 node-v*/bin/node %{buildroot}%{_datadir}/%{name}/node
 
 # Add Audiobookshelf
-mv client/dist/ %{buildroot}%{_datadir}/%{name}/client/
+# The pristine web client. It is copied to a writable location on install.
+mv client-react/ %{buildroot}%{_datadir}/%{name}/
 rm -rf dist-server/test dist-server/.tsbuildinfo
 mv node_modules/ package.json package-lock.json index.js server/ dist-server/ %{buildroot}%{_datadir}/%{name}/
 
@@ -120,9 +123,16 @@ fi
 %post
 %systemd_post audiobookshelf.service
 
-# (SELinux) Allow httpd to serve client directly
-semanage fcontext -a -t httpd_sys_content_t "%{_datadir}/%{name}/client/dist(/.*)?" || :
-restorecon -R -v "%{_datadir}/%{name}/client/dist/" || :
+# On startup, the server rewrites a base path placeholder in the web client
+# and Next.js writes its cache there. Hence, the server runs a writable copy of
+# the client. Replacing it on every install also drops the rewrite state of the
+# previous installation.
+rm -rf %{_sharedstatedir}/%{name}/client-react
+cp -R %{_datadir}/%{name}/client-react %{_sharedstatedir}/%{name}/client-react
+chown -R %{uid}:%{gid} %{_sharedstatedir}/%{name}/client-react
+
+# (SELinux) Remove the rule for the old Vue client served by httpd
+semanage fcontext -d -t httpd_sys_content_t "%{_datadir}/%{name}/client/dist(/.*)?" > /dev/null 2>&1 || :
 
 
 %preun
@@ -131,6 +141,11 @@ restorecon -R -v "%{_datadir}/%{name}/client/dist/" || :
 
 %postun
 %systemd_postun_with_restart audiobookshelf.service
+
+# Remove the writable copy of the web client on uninstall
+if [ $1 -eq 0 ]; then
+   rm -rf %{_sharedstatedir}/%{name}/client-react
+fi
 
 
 %files
@@ -142,6 +157,13 @@ restorecon -R -v "%{_datadir}/%{name}/client/dist/" || :
 
 
 %changelog
+* Sun Dec 20 2026 Lars Kiesow <lkiesow@uos.de> - 3.0.0-1
+- Update to 3.0.0
+- Ship the prebuilt React web client and run a writable copy of it from
+  /var/lib/audiobookshelf/client-react
+- Drop dependencies on ffmpeg and tone, which Audiobookshelf no longer uses
+- Remove the SELinux rule for the old Vue web client
+
 * Sun Dec 13 2026 Lars Kiesow <lkiesow@uos.de> - 2.39.0-1
 - Update to 2.39.0
 

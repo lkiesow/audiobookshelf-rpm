@@ -23,6 +23,9 @@ All dependencies will be installed automatically:
 dnf install audiobookshelf
 ```
 
+On its first start, Audiobookshelf downloads the FFmpeg version it needs to `/var/lib/audiobookshelf/config`.
+This requires internet access.
+
 
 ## Configuration
 
@@ -39,6 +42,9 @@ HOST=127.0.0.1
 For security reasons, the default configuration will listen to `localhost` only.
 This should be sufficient if you install a reverse proxy (you should!).
 If you want to listen to all network interfaces, set `HOST=0.0.0.0` instead.
+
+Audiobookshelf is served under the path `/audiobookshelf` by default.
+To serve it from the root path instead, set `ROUTER_BASE_PATH=` (empty).
 
 
 ## Start Audiobookshelf

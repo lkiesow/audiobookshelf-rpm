@@ -44,7 +44,19 @@ echo "Package version: $PKG"
 
 if [ -n "$LATEST" ] && [ "$LATEST" != "$PKG" ]; then
 	echo "Updating to ${LATEST}"
+	# The server pins the release of the React web client it needs
+	CLIENT="$(
+		curl -sf "https://raw.githubusercontent.com/advplyr/audiobookshelf/v${LATEST}/package.json" \
+			| jq -r '.clientReactRelease // empty' \
+			| sed 's/^v//'
+		)"
+	if [ -z "$CLIENT" ]; then
+		echo "Could not determine the web client release for ${LATEST}" >&2
+		exit 1
+	fi
+	echo "Web client:      $CLIENT"
 	sed -i "s/^\(Version: *\)[^ ]*$/\1${LATEST}/" "$SPEC"
+	sed -i "s/^\(%define client *\)[^ ]*$/\1${CLIENT}/" "$SPEC"
 	set_release 1
 	add_changelog "Update to ${LATEST}"
 	git commit "$SPEC" -m "Updating Audiobookshelf to ${LATEST}"
