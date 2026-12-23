@@ -8,11 +8,11 @@
 
 %define node  24.24.0
 # React web client release, pinned by clientReactRelease in package.json
-%define client  1.0.1
+%define client  1.1.0
 
 
 Name:          audiobookshelf
-Version:       3.0.0
+Version:       3.0.1
 Release:       1%{?dist}
 Summary:       A self-hosted audiobook and podcast server.
 
@@ -157,6 +157,9 @@ fi
 
 
 %changelog
+* Wed Dec 23 2026 Lars Kiesow <lkiesow@uos.de> - 3.0.1-1
+- Update to 3.0.1
+
 * Sun Dec 20 2026 Lars Kiesow <lkiesow@uos.de> - 3.0.0-1
 - Update to 3.0.0
 - Ship the prebuilt React web client and run a writable copy of it from
